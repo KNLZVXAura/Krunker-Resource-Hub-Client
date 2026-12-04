@@ -10,6 +10,6 @@ Shipped next to the installers in every release (built by `npm run uninstaller` 
 
 Data it may delete (only when asked): `%APPDATA%\krh-client` / `~/.config/krh-client`; separately `Videos\KRH Client`, `Pictures\KRH Client` and `Downloads\KRH Client`. Nothing else, and never a folder the user picked.
 
-Build by hand: `makensis -DVERSION=4.1.0 -DVERSION4=4.1.0.0 "-DOUTFILE=out/KRH Client-4.1.0-Uninstaller.exe" build/uninstaller/krh-uninstaller.nsi` (add `-DDEBUG` to write `%TEMP%\krh-uninstaller-debug.txt`).
+Build by hand: `makensis -DVERSION=4.2.0 -DVERSION4=4.2.0.0 "-DOUTFILE=out/KRH Client-4.2.0-Uninstaller.exe" build/uninstaller/krh-uninstaller.nsi` (add `-DDEBUG` to write `%TEMP%\krh-uninstaller-debug.txt`).
 
 How it was tested: the Windows one under Wine with a stand-in install made by NSIS (same uninstaller engine as electron-builder), silent runs for every combination plus the window clicked through; the Linux one with a fake `$HOME` and stub `dpkg-query` / `apt-get`. Not tested on real Windows: an `.msi` install (the code runs `msiexec /x <product code>`) and an all-users install started without administrator rights.

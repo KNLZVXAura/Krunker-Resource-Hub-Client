@@ -672,7 +672,7 @@ export function buildPerformanceSection(
   const menuCaps = [...new Set([0, 30, 60, 120, 144, 240, perf.menuFrameCap])].sort((a, b) => a - b);
   const menuCapRow = createSelectRow({
     label: 'Menu FPS Cap',
-    desc: "Limits the frame rate while Krunker's menu is showing, which includes the client being in the background. Does not apply while Higher Max FPS is on",
+    desc: "Limits the frame rate while Krunker's menu is showing, which includes the client being in the background. Needs an unlocked FPS limit, and does not apply while Higher Max FPS is on without a cap",
     options: menuCaps.map((fps) => ({ value: String(fps), label: fps ? String(fps) : 'Off' })),
     value: String(perf.menuFrameCap), instant: true,
     onChange: (v) => { perf.menuFrameCap = Number(v); applyPerf(false); },
