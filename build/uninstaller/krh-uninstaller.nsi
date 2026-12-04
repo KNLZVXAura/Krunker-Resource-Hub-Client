@@ -18,7 +18,7 @@
 #   /DELETEMEDIA  with /DELETEDATA: also the recordings, pictures and downloaded mods
 #   /KEEPPROGRAM  leave the program installed (only the data is removed)
 #
-# Build:  makensis -DVERSION=4.1.0 -DVERSION4=4.1.0.0 "-DOUTFILE=out/KRH Client-4.1.0-Uninstaller.exe" build/uninstaller/krh-uninstaller.nsi
+# Build:  makensis -DVERSION=4.2.0 -DVERSION4=4.2.0.0 "-DOUTFILE=out/KRH Client-4.2.0-Uninstaller.exe" build/uninstaller/krh-uninstaller.nsi
 # (CI does this on the Linux job: NSIS compiles the Windows .exe fine there.) The script uses only what NSIS ships with.
 
 Unicode true
@@ -101,7 +101,7 @@ Var NsisAllUsers      # 1 when it is an all-users install (needs administrator)
 Var FoundMsi          # 1 when an .msi install was found
 Var MsiCode           # its product code, "{GUID}"
 Var MsiAllUsers
-Var InstalledName     # "KRH Client 4.1.0" for the page
+Var InstalledName     # "KRH Client 4.2.0" for the page
 
 Var RemoveProgram     # 1 = remove the program
 Var DeleteData        # 1 = delete %APPDATA%\krh-client
@@ -128,7 +128,7 @@ Var MediaBox
     ${EndIf}
     IntOp $R0 $R0 + 1
     ReadRegStr $R2 ${ROOT} "${UNINSTALL_KEY}\$R1" "DisplayName"
-    # electron-builder names it "KRH Client 4.1.0" (NSIS) or "KRH Client" (MSI)
+    # electron-builder names it "KRH Client 4.2.0" (NSIS) or "KRH Client" (MSI)
     StrCpy $R3 $R2 11
     ${If} $R2 == "${APPNAME}"
     ${OrIf} $R3 == "${APPNAME} "

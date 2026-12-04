@@ -47,7 +47,7 @@ export interface DashboardDeps {
   extra: ExtraDeps;
 }
 
-export const THEMES = ['aurora', 'sky', 'midnight', 'crimson', 'emerald', 'sunset', 'slate'] as const;
+export const THEMES = ['graphite', 'aurora', 'sky', 'midnight', 'crimson', 'emerald', 'sunset', 'slate'] as const;
 type ThemeId = typeof THEMES[number];
 interface BgPrefs {
   mode: 'default' | 'file' | 'random' | 'url'; file: string; url: string;
@@ -70,7 +70,7 @@ const cleanLook = (r: Partial<BgPrefs>): Pick<BgPrefs, 'font' | 'fontCustom' | '
   size: clampInt(r.size, 80, 150, 100),
 });
 // 2.1.0: a lighter default look. Saved looks from 2.0.0.0 (no `ver`) get the new picture darkening once.
-const DEFAULT_PREFS: BgPrefs = { mode: 'default', file: '', url: '', dim: 8, theme: 'aurora', fx: true, bright: 62, glass: 42, anim: true, font: '', fontCustom: '', color: '', size: 100 };
+const DEFAULT_PREFS: BgPrefs = { mode: 'default', file: '', url: '', dim: 8, theme: 'graphite', fx: false, bright: 62, glass: 100, anim: false, font: '', fontCustom: '', color: '', size: 100 };
 const clampInt = (v: unknown, lo: number, hi: number, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d);
 // Krunker's sandbox is the game itself (krunker.io/?sandbox), so it runs in the game window, not in a tab.
 const SANDBOX_URL = 'https://krunker.io/?sandbox';

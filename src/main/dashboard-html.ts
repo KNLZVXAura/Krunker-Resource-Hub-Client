@@ -90,6 +90,7 @@ textarea.code:focus,input[type=text]:focus{outline:1px solid var(--acc)}
 .theme-tile:hover{border-color:var(--acc)}.theme-tile.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .theme-tile i{display:block;height:64px;border-radius:8px;margin-bottom:8px;border:1px solid rgba(255,255,255,.1)}
 .theme-tile b{display:block;font-size:14px}.theme-tile span{color:var(--dim);font-size:12px}
+.theme-tile[data-t=graphite] i{background:#1b1d21}
 .theme-tile[data-t=aurora] i{background:radial-gradient(80px 50px at 20% 25%,#3ee0c0 0%,transparent 70%),radial-gradient(90px 60px at 85% 80%,#8b5cf6 0%,transparent 70%),#0b1424}
 .theme-tile[data-t=midnight] i{background:radial-gradient(90px 60px at 80% 10%,#274a9a 0%,transparent 70%),#05070d}
 .theme-tile[data-t=crimson] i{background:radial-gradient(90px 60px at 20% 20%,#c4234a 0%,transparent 70%),#12060a}
@@ -97,6 +98,7 @@ textarea.code:focus,input[type=text]:focus{outline:1px solid var(--acc)}
 .theme-tile[data-t=sunset] i{background:radial-gradient(90px 60px at 20% 80%,#ff7a45 0%,transparent 70%),radial-gradient(90px 60px at 85% 15%,#d6457f 0%,transparent 70%),#1a0c14}
 .theme-tile[data-t=slate] i{background:linear-gradient(135deg,#3a4152,#1b1f2a)}
 body{--prgb:22,34,64;--pa:.54;--lift:.08;--bgb:1;--panel:rgba(var(--prgb),var(--pa));--dim:#cfc9e8}
+body[data-theme=graphite]{--bg:#15171a;--bgfx:#15171a;--prgb:30,32,37;--line:rgba(255,255,255,.1);--ink:#eceef1;--dim:#a3a8b1;--acc:#ff7a45;--acc2:#ff7a45;--onacc:#1a0d06}
 body[data-theme=aurora]{--bg:#10203a;--bgfx:radial-gradient(900px 600px at 12% 8%,rgba(62,224,192,.55) 0%,transparent 62%),radial-gradient(1000px 700px at 92% 88%,rgba(139,92,246,.6) 0%,transparent 62%),radial-gradient(700px 400px at 60% 40%,rgba(53,214,255,.24) 0%,transparent 70%),#10203a;--prgb:24,40,72;--line:rgba(255,255,255,.2);--acc:#5cf2d0;--acc2:#8b5cf6}
 body[data-theme=aurora] #right main{box-shadow:0 8px 40px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.16)}
 body[data-theme=sky]{--bg:#1b4278;--bgfx:radial-gradient(900px 600px at 14% 4%,rgba(140,210,255,.75) 0%,transparent 62%),radial-gradient(1000px 700px at 92% 92%,rgba(140,150,255,.6) 0%,transparent 62%),linear-gradient(160deg,#2c6bb0,#1b4278);--prgb:34,70,122;--line:rgba(255,255,255,.28);--acc:#9be7ff;--acc2:#6f8cff}
@@ -172,6 +174,31 @@ body[data-anim=on] #app.wake{animation:krhWake .45s cubic-bezier(.2,.8,.2,1)}
 body[data-anim=off] *{animation:none !important;transition:none !important}
 /* With the FPS limit removed a window with an endless animation renders flat out, so they pause when the window is not in front. */
 body.idle *,body.idle *::before,body.idle *::after{animation-play-state:paused !important}
+
+/* ── Plain layer: no glow, shimmer, ripple, lift or entrance animations, whatever the theme ── */
+:root{--onacc:#06101c}
+#glow{display:none}
+#top .ttl .grad,.vercard .big{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--ink);animation:none !important}
+h1{text-transform:none;letter-spacing:0;font-size:22px}
+th{letter-spacing:.02em}
+#body nav .navh,#body nav .more{letter-spacing:0}
+#body nav .more{text-transform:none;font-size:12px}
+.btn,#pills button.play{background:var(--acc);color:var(--onacc)}
+.btn:not(.ghost):not(.bad):hover{box-shadow:none}
+.btn:hover,#pills button:hover,#restartBtn:hover,.tile:hover,.theme-tile:hover,.theme-tile.on,nav button:hover{transform:none}
+.btn:active,#pills button:active,#restartBtn:active,.tile:active{transform:none}
+.tile::after{display:none}
+.tile:hover{box-shadow:none}
+nav button.on::before{box-shadow:none}
+.sw.on{box-shadow:none}
+.rip{display:none}
+.card,#right main .card{border-radius:8px}
+#right main{border-radius:10px;box-shadow:none !important}
+#body nav{border-radius:10px}
+#pills button,.chip{border-radius:8px}
+.tile,.theme-tile,.item,.drrow{border-radius:8px}
+nav button{border-radius:6px}
+body[data-anim=on] #glow,body[data-anim=on] #top,body[data-anim=on] #body nav,body[data-anim=on] #body nav button,body[data-anim=on] #body nav .more,body[data-anim=on] #pills button,body[data-anim=on] #right main,body[data-anim=on] main section:not([hidden]) > :not(.grid):not(.tgrid),body[data-anim=on] .grid .tile,body[data-anim=on] .tgrid .theme-tile,body[data-anim=on] .tile:hover b,body[data-anim=on] .item,body[data-anim=on] #gLast .btn,body[data-anim=on] #app.wake{animation:none !important}
 
 `;
 
@@ -268,6 +295,9 @@ const BODY = `
   <section id="p-history" hidden>
    <h1>History</h1><p class="sub">Your recent sessions, saved on this PC.</p>
    <div class="card"><h2>All time</h2><div class="stat" id="hiTotal"></div></div>
+   <div class="card"><h2>Time on the client</h2><p>How long the client was open, in total and per Krunker account, saved on this PC. Time while the PC sleeps is not counted.</p>
+    <div class="row"><select id="csWhich"><option value="week">This week</option><option value="month">This month</option><option value="year">This year</option><option value="all">All time</option></select></div>
+    <table style="margin-top:10px"><thead><tr><th>Account</th><th>Time</th><th>This session</th><th>Longest session</th></tr></thead><tbody id="csBody"></tbody></table><p id="csNote" style="margin:8px 0 0"></p></div>
    <div class="card"><h2>Warm-up and tiredness</h2><p id="wuText">Loading...</p><table id="wuTable" hidden><thead><tr><th>Time into a session</th><th>Played</th><th>Kills / Deaths</th><th>K/D</th></tr></thead><tbody id="wuBody"></tbody></table></div>
    <div class="card"><h2>Did that change help?</h2><p>After you change your crosshair, sensitivity / FOV presets, auto profile rules or key binds this compares your K/D before and since. K/D moves around a lot by luck, so a small difference over a few matches is called unclear, not better.</p><div class="list" id="imList"></div></div>
    <div class="card"><h2>Weekly card</h2><p>A picture of your week to share. It is made on this PC from your saved statistics and goes nowhere unless you press a button.</p>
@@ -358,7 +388,7 @@ function show(p) {
   document.querySelectorAll('.grid .tile, .tgrid .theme-tile').forEach((t, i) => t.style.setProperty('--i', String(i)));
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
   if (p === 'scripts') { loadScripts(); loadScriptUpdates(); loadGameWatch(); } if (p === 'css') loadCss(); if (p === 'themes') { loadThemes(); loadBg(); } if (p === 'look') loadCache();
-  if (p === 'home') loadGames(); if (p === 'servers') loadServers(false); if (p === 'history') { loadHistory(); loadInsight(); loadImpact(); loadCard(); }
+  if (p === 'home') loadGames(); if (p === 'servers') loadServers(false); if (p === 'history') { loadClientStats(); loadHistory(); loadInsight(); loadImpact(); loadCard(); }
   if (p === 'profiles') loadProfiles(); if (p === 'keybinds') loadKeybinds(); if (p === 'diag') { loadDiag(); loadCoach(); } if (p === 'logs') loadLogs(); if (p === 'news') loadNews(false); if (p === 'home') loadGuard(); if (p === 'updates') loadUpdates();
   if (p === 'settings') document.dispatchEvent(new Event('krh-dash-settings'));
 }
@@ -428,7 +458,7 @@ $('cAdd').onclick = async () => { const r = await call('css-add'); if (r && r.er
 $('sFolder').onclick = () => call('folder', 'scripts'); $('cFolder').onclick = () => call('folder', 'css');
 $('wFolder').onclick = () => call('folder', 'swapper'); $('bFolder').onclick = () => call('folder', 'backgrounds');
 
-let prefs = { mode: 'default', file: '', url: '', dim: 8, theme: 'aurora', fx: true, bright: 62, glass: 42, anim: true, font: '', fontCustom: '', color: '', size: 100 };
+let prefs = { mode: 'default', file: '', url: '', dim: 8, theme: 'graphite', fx: false, bright: 62, glass: 100, anim: false, font: '', fontCustom: '', color: '', size: 100 };
 async function applyBg() {
   const r = await call('bg'); const bg = $('bg');
   bg.style.backgroundImage = r.image ? 'url("' + r.image + '")' : '';
@@ -687,6 +717,31 @@ async function loadImpact() {
   r.forEach((x) => { const row = el('div', 'item'); row.append(el('span', 'nm', new Date(x.at).toLocaleDateString() + ' - ' + x.label + (x.verdict === 'better' ? ' (looks better)' : x.verdict === 'worse' ? ' (looks worse)' : '')));
     const t = el('span', '', x.text); t.style.cssText = 'color:var(--dim);font-size:12px;flex:1;margin-left:10px'; row.append(t); l.append(row); });
 }
+let csSnap = null;
+function csStamp(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function csFmt(ms) { const m = Math.round(ms / 60000); if (m < 60) return m + ' min'; return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min'; }
+function csFrom(p, weekStart) {
+  const n = new Date();
+  if (p === 'all') return null;
+  if (p === 'year') return n.getFullYear() + '-01-01';
+  if (p === 'month') return csStamp(new Date(n.getFullYear(), n.getMonth(), 1));
+  const d = new Date(n); d.setDate(n.getDate() - ((n.getDay() - weekStart + 7) % 7)); return csStamp(d);
+}
+function csSum(row, from) { if (from === null) return row.totalMs; let t = 0; for (const k in row.days) if (k >= from) t += row.days[k]; return t; }
+function renderClientStats() {
+  if (!csSnap) return;
+  const from = csFrom($('csWhich').value, csSnap.weekStart); const b = $('csBody'); b.replaceChildren();
+  const add = (name, row, strong) => {
+    const tr = document.createElement('tr'); if (strong) tr.style.fontWeight = '600';
+    [name, csFmt(csSum(row, from)), csFmt(row.sessionMs), csFmt(row.longestSessionMs)].forEach((t) => tr.append(el('td', '', t)));
+    b.append(tr);
+  };
+  add('All accounts', csSnap.client, true);
+  csSnap.accounts.slice().sort((x, y) => y.totalMs - x.totalMs).forEach((a) => add(a.name + (a.name === csSnap.currentAccount ? ' (signed in)' : ''), a));
+  if (csSnap.guest.totalMs >= 60000) add('Not signed in', csSnap.guest);
+  $('csNote').textContent = csSnap.since ? 'Counting since ' + new Date(csSnap.since).toLocaleDateString() + '.' : '';
+}
+async function loadClientStats() { csSnap = await call('client-stats'); renderClientStats(); }
 async function loadInsight() {
   const r = await call('insight'); $('wuText').textContent = r.text;
   const b = $('wuBody'); b.replaceChildren(); $('wuTable').hidden = !r.rows.some((x) => x.minutes > 0);
@@ -725,6 +780,7 @@ async function loadCard() {
   if (r.card) drawCard(r.card); else cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
 }
 $('wcWhich').onchange = loadCard;
+$('csWhich').onchange = renderClientStats;
 const cardPng = () => $('wcCanvas').toDataURL('image/png');
 $('wcSave').onclick = async () => { const x = await call('weekly-card-save', cardPng()); toast(x.error || 'Saved to Pictures / KRH Client'); };
 $('wcCopy').onclick = async () => { const x = await call('weekly-card-copy', cardPng()); toast(x.error || 'Image copied: paste it anywhere'); };
@@ -799,15 +855,15 @@ async function loadCache() {
 }
 $('chLimit').onchange = () => call('cache-limit', Number($('chLimit').value)); $('chNow').onclick = async () => { await call('clear-cache'); toast('Cache cleared'); loadCache(); };
 
-const THEME_LIST = [['aurora', 'Aurora Glass', 'Frosted glass over a teal and violet glow'], ['sky', 'Sky', 'Bright blue and airy'], ['midnight', 'Midnight', 'Near-black with a cool blue accent'], ['crimson', 'Crimson Night', 'Dark red, sharp and bold'], ['emerald', 'Emerald', 'Deep green with mint highlights'], ['sunset', 'Sunset', 'Warm orange and pink'], ['slate', 'Slate', 'Quiet grey, no colour']];
-function applyTheme(t) { document.body.dataset.theme = t || 'aurora'; document.querySelectorAll('.theme-tile').forEach((b) => b.classList.toggle('on', b.dataset.t === document.body.dataset.theme)); }
+const THEME_LIST = [['graphite', 'Graphite', 'Flat dark grey with one orange accent'], ['aurora', 'Aurora Glass', 'Frosted glass over a teal and violet glow'], ['sky', 'Sky', 'Bright blue and airy'], ['midnight', 'Midnight', 'Near-black with a cool blue accent'], ['crimson', 'Crimson Night', 'Dark red, sharp and bold'], ['emerald', 'Emerald', 'Deep green with mint highlights'], ['sunset', 'Sunset', 'Warm orange and pink'], ['slate', 'Slate', 'Quiet grey, no colour']];
+function applyTheme(t) { document.body.dataset.theme = t || 'graphite'; document.querySelectorAll('.theme-tile').forEach((b) => b.classList.toggle('on', b.dataset.t === document.body.dataset.theme)); }
 function loadThemes() {
   const g = $('thGrid'); g.replaceChildren();
   THEME_LIST.forEach((t) => { const b = el('button', 'theme-tile'); b.dataset.t = t[0]; b.append(el('i'), el('b', '', t[1]), el('span', '', t[2]));
     b.onclick = async () => { prefs.theme = t[0]; applyTheme(t[0]); await call('bg-save', prefs); toast(t[1] + ' applied'); }; g.append(b); });
   applyTheme(prefs.theme);
 }
-applyTheme('aurora');
+applyTheme('graphite');
 function applyFx() { document.body.dataset.fx = prefs.fx === false ? 'off' : 'on'; const c = $('thFx'); if (c) c.checked = prefs.fx !== false; }
 $('thFx').onchange = async () => { prefs.fx = $('thFx').checked; applyFx(); await call('bg-save', prefs); };
 

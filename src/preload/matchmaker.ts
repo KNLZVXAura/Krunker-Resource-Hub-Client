@@ -143,6 +143,7 @@ const MIN_TICK_MS = 20;
 const POST_SCAN_PAUSE_MS = 60;
 const FOUND_HOLD_MS = 450;
 const NOT_FOUND_HOLD_MS = 800;
+const AUTO_RETRY_MS = 10_000;
 const FETCH_TIMEOUT_MS = 6000;
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -172,6 +173,8 @@ export interface MatchmakerConfig {
     openServerBrowser: boolean;
     sortByPlayers: boolean;
     hideSearchOverlay: boolean;
+    autoRetry?: boolean;
+    skipRecent?: number;
     cancelKey: Keybind;
 }
 
@@ -497,11 +500,19 @@ async function runSearch(myRun: number, mmConfig: MatchmakerConfig, _con?: Saved
     let best: MatchmakerGame | undefined;
     if (filtered.length > 0) {
         // Prefer lobbies you have not just been in; if every match was visited lately, use them all.
-        const recent = new Set(recentGames());
-        const fresh = filtered.filter((g) => !recent.has(g.gameID));
-        const candidates = fresh.length > 0 ? fresh : filtered;
+        const skipN = Math.max(0, Math.min(RECENT_MAX, Math.round(Number(mmConfig.skipRecent) || 0)));
+        const recentList = recentGames();
+        const recent = new Set(recentList);
+        // "Skip last N lobbies" is strict (never rejoin them, even if nothing else is left)
+        const strictSkip = new Set(skipN > 0 ? recentList.slice(-skipN) : []);
+        const pickFrom = filtered.filter((g) => !strictSkip.has(g.gameID));
+        const fresh = pickFrom.filter((g) => !recent.has(g.gameID));
+        const candidates = fresh.length > 0 ? fresh : pickFrom;
         // Pick randomly from the top tier of comparable matches for variety
         const top = candidates[0];
+        if (!top) {
+            // every matching lobby is one of the last N: treated like "nothing found"
+        } else {
         const topPing = pings[top.region] ?? 999;
         const pool = candidates.filter(g => {
             const gPing = pings[g.region] ?? 999;
@@ -510,6 +521,7 @@ async function runSearch(myRun: number, mmConfig: MatchmakerConfig, _con?: Saved
         });
         best = pool[Math.floor(Math.random() * pool.length)];
         _con?.log('[KRH-MM] Best match:', best.gameID, best.region, best.map, `(${pings[best.region] ?? '?'}ms, pool: ${pool.length})`);
+        }
     }
 
     // Scan scrolls the lobbies and, when there's a match, settles on it before stopping
@@ -539,6 +551,21 @@ async function runSearch(myRun: number, mmConfig: MatchmakerConfig, _con?: Saved
         await verifyAndJoin(myRun, best.gameID);
     } else {
         _con?.log('[KRH-MM] No matching games found');
+        // Auto-retry needs the overlay: its Cancel button / key is the only way to stop the loop
+        if (mmConfig.autoRetry && !hideOverlay) {
+            searchStatus.textContent = 'No Lobby Found';
+            searchStatus.classList.add('mm-status-fail');
+            searchFeed.classList.add('mm-feed-found');
+            searchFeed.innerHTML = '';
+            const waiting = document.createElement('div');
+            waiting.className = 'mm-feed-entry mm-notfound';
+            waiting.textContent = 'No matching lobbies';
+            searchFeed.appendChild(waiting);
+            searchCounter.textContent = 'Searching again in ' + Math.round(AUTO_RETRY_MS / 1000) + 's...';
+            await sleep(AUTO_RETRY_MS);
+            if (cancelled(myRun)) return;
+            return runSearch(myRun, mmConfig, _con);
+        }
         if (!hideOverlay) {
             // Mirror the "Lobby Found!" reveal with a clear "not found" state before
             // falling back to the server browser.

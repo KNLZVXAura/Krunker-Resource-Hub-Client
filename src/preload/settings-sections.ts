@@ -51,6 +51,7 @@ import { setHeadshotSoundMode } from './headshot-sound';
 import type { HeadshotSoundMode } from './headshot-sound';
 import { setTradeDing } from './trade-ding';
 import { updateKeystrokes } from './keystrokes';
+import { FONT_FIX_SUPPORTED, setFontMetricsFix } from './font-metrics';
 import type { KeystrokesConfig } from './keystrokes';
 import { STATS, statCounterConfig, updateStatCounter, openStatCounterEditor } from './stat-counter';
 import { setTwitchChat } from './twitch-chat';
@@ -665,9 +666,22 @@ export function buildPerformanceSection(
     onChange: (v) => { perf.higherMaxFps = v; savePerf(); },
   });
 
+  // Same clamp as main, so a hand-edited value is listed as what is applied
+  const storedMenuCap = Math.round(Number(perf.menuFrameCap)) || 0;
+  perf.menuFrameCap = storedMenuCap > 0 ? Math.min(1000, Math.max(30, storedMenuCap)) : 0;
+  const menuCaps = [...new Set([0, 30, 60, 120, 144, 240, perf.menuFrameCap])].sort((a, b) => a - b);
+  const menuCapRow = createSelectRow({
+    label: 'Menu FPS Cap',
+    desc: "Limits the frame rate while Krunker's menu is showing, which includes the client being in the background. Does not apply while Higher Max FPS is on",
+    options: menuCaps.map((fps) => ({ value: String(fps), label: fps ? String(fps) : 'Off' })),
+    value: String(perf.menuFrameCap), instant: true,
+    onChange: (v) => { perf.menuFrameCap = Number(v); applyPerf(false); },
+  });
+
   const higherMaxCheckbox = higherMaxRow.querySelector('input[type="checkbox"]') as HTMLInputElement;
   const syncFrameRows = (): void => {
     const mode = frameMode();
+    menuCapRow.classList.toggle('krh-row-hidden', mode === 'vsync');
     capRow.classList.toggle('krh-row-hidden', mode !== 'custom');
     higherMaxRow.classList.toggle('krh-row-dim', mode !== 'unlimited');
     higherMaxCheckbox.disabled = mode !== 'unlimited';
@@ -693,6 +707,7 @@ export function buildPerformanceSection(
     },
   }));
   fpsGroup.appendChild(capRow);
+  fpsGroup.appendChild(menuCapRow);
   fpsGroup.appendChild(higherMaxRow);
   syncFrameRows();
 
@@ -1051,6 +1066,14 @@ export function buildAppearanceSection(body: HTMLElement, uiConfRaw: any, ncConf
   }
 
   const themeGroup = createGroup(body, 'Theme');
+  if (FONT_FIX_SUPPORTED) {
+    themeGroup.appendChild(createToggleRow({
+      label: 'Fix Squished Text',
+      desc: "Use the line spacing Krunker's font gets on Windows, so the tops of letters aren't cut off and lines don't crowd together. Also stops the font being drawn fake-bold. Linux and macOS only",
+      checked: ui.fixSquishedText ?? true, instant: true,
+      onChange: (v) => { ui.fixSquishedText = v; saveUI(); setFontMetricsFix(v); },
+    }));
+  }
 
   // ── CSS Theme selector (populated from swapper/themes/) ──
   const themeRowR = createRowShell('CSS Theme', 'Load a custom CSS theme from swapper/themes/ (subfolders and .css.txt files work too)');
@@ -1611,6 +1634,34 @@ export function buildMatchmakerSection(body: HTMLElement, mmConf: any, bag: Sett
     desc: 'Skip the lobby search animation and join the match instantly',
     checked: mm.hideSearchOverlay ?? false, instant: true,
     onChange: (v) => { mm.hideSearchOverlay = v; saveMM(); },
+  }));
+
+  mmGroup.appendChild(createToggleRow({
+    label: 'Auto-Retry If Nothing Found',
+    desc: 'When no lobby matches, search again every 10 seconds until one shows up. Cancel with the cancel button or key. Needs the search overlay to be visible',
+    checked: mm.autoRetry ?? false, instant: true,
+    onChange: (v) => { mm.autoRetry = v; saveMM(); },
+  }));
+
+  mmGroup.appendChild(createNumberRow({
+    label: 'Skip Last Lobbies',
+    desc: 'Never rejoin one of the last N lobbies you joined with the matchmaker (0 = only prefer other lobbies)',
+    min: 0, max: 20, step: 1, value: Number(mm.skipRecent ?? 0), instant: true,
+    onChange: (v) => { mm.skipRecent = Math.round(v); saveMM(); },
+  }));
+
+  mmGroup.appendChild(createToggleRow({
+    label: 'Auto-Collect Rewards',
+    desc: 'After a match, clicks "Collect Rewards" (craftables) on the end screen for you',
+    checked: mm.collectRewards ?? false, instant: true,
+    onChange: (v) => { mm.collectRewards = v; saveMM(); },
+  }));
+
+  mmGroup.appendChild(createToggleRow({
+    label: 'Auto-Collect Double XP',
+    desc: 'After a match, claims the double XP bonus on the end screen for you',
+    checked: mm.collectDoubleXp ?? false, instant: true,
+    onChange: (v) => { mm.collectDoubleXp = v; saveMM(); },
   }));
 
   const hkGroup = createGroup(body, 'Hotkeys');
@@ -2640,6 +2691,14 @@ export function buildExtrasSection(body: HTMLElement, exConf: any): void {
 
   // ── Performance changes: this week against last week ──
   if (typeof ex.perfWarnings !== 'boolean') ex.perfWarnings = true;
+  if (typeof ex.desktopNotifications !== 'boolean') ex.desktopNotifications = false;
+  const notifyGroup = createGroup(body, 'Notifications');
+  notifyGroup.appendChild(createToggleRow({
+    label: 'Desktop Notifications',
+    desc: 'Lets the client show system notifications (weekly summary, performance changes, session summary, changed userscripts, update ready). Off by default, so your system never asks for notification permission. While off, a short message is shown inside the game instead where that makes sense.',
+    checked: ex.desktopNotifications, instant: true,
+    onChange: (v) => { ex.desktopNotifications = v; save(); },
+  }));
   const trendGroup = createGroup(body, 'Performance Changes');
   const trendHolder = document.createElement('div');
   const renderTrends = async (): Promise<void> => {

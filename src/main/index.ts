@@ -1,6 +1,9 @@
-import { app, BrowserWindow, Menu, Notification, clipboard, dialog, ipcMain, net, powerSaveBlocker, safeStorage, screen, session, shell, webContents } from 'electron';
+import { notify, initNotify } from './notify';
+import { macCanSelfUpdate, runMacSelfUpdate } from './mac-updater';
+import { startClientStats, stopClientStats, flushClientStats, setClientStatsAccount, setClientStatsMouseFree } from './client-stats';
+import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, powerSaveBlocker, safeStorage, screen, session, shell, webContents } from 'electron';
 import { join, extname, basename, dirname, resolve as resolvePath } from 'path';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, watch as fsWatch, promises as fsp } from 'fs';
+import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, statSync, writeFileSync, watch as fsWatch, promises as fsp } from 'fs';
 import { get as httpsGet } from 'https';
 import { execFile } from 'child_process';
 import * as os from 'os';
@@ -360,7 +363,9 @@ const handleAuthUrl = (url: string): void => {
   else pendingAuthUrl = url;
 };
 
-let pendingProtocolUrl: string | null = null;
+// A game link that STARTS the client (Windows / Linux pass it as an argument; macOS uses open-url above) is kept
+// until the windows exist, the same way a link that reaches an already running client is forwarded.
+let pendingProtocolUrl: string | null = process.argv.find((arg) => typeof arg === 'string' && /^krh:\/\//i.test(arg) && !isAuthUrl(arg) && !isOpenOnlyUrl(arg)) ?? null;
 let mainWindowForProtocol: BrowserWindow | null = null;
 // Set once the windows exist (launchApp): open the game window / focus whichever KRH window is relevant.
 let startGameHook: (() => void) | null = null;
@@ -710,6 +715,20 @@ app.whenReady().then(async () => {
   const isAppImage = !!process.env.APPIMAGE;
   const isDev = !app.isPackaged;
   const isNsisInstall = !isDev && process.platform === 'win32' && !isPortable && !isAppImage;
+  // A Linux AppImage replaces itself with the new one. APPIMAGE is inherited by child processes, so it only counts
+  // when this process really runs from that mount, and the file and its folder must be writable.
+  const appImageSelf = ((): string | undefined => {
+    const { APPIMAGE, APPDIR } = process.env;
+    if (isDev || process.platform !== 'linux' || !APPIMAGE || !APPDIR || !process.execPath.startsWith(APPDIR + '/')) return undefined;
+    try {
+      accessSync(APPIMAGE, fsConstants.W_OK);
+      accessSync(dirname(APPIMAGE), fsConstants.W_OK);
+      return APPIMAGE;
+    } catch {
+      electronLog.log('[KRH] The AppImage or its folder is not writable, using the download notice');
+      return undefined;
+    }
+  })();
   // What an earlier lite update left behind (previous app.asar, files staged but never used).
   if (isNsisInstall) cleanupLite();
 
@@ -717,7 +736,7 @@ app.whenReady().then(async () => {
     electronLog.log('[KRH] Skipping update check (dev mode)');
   } else if (isNsisInstall && (config.get('extras') as Partial<ExtrasConfig> | undefined)?.updateMode === 'background') {
     electronLog.log('[KRH] Update mode is background: no check at launch (see update-manager.ts)');
-  } else if (isNsisInstall) {
+  } else if (isNsisInstall || appImageSelf) {
     try {
       electronLog.log('[KRH] Checking for updates...');
       splashStatus('Checking for updates...', -1);
@@ -740,9 +759,9 @@ app.whenReady().then(async () => {
           // Lite update first: only app.asar (a few MB) instead of the whole installer, and nothing new to run, so
           // Windows Smart App Control has nothing to block. Anything unexpected falls through to the installer below.
           splashStatus('Downloading update... 0%', 0);
-          const lite = await updateWithoutInstaller(update.version, (pct) => {
+          const lite = isNsisInstall ? await updateWithoutInstaller(update.version, (pct) => {
             splashStatus(pct >= 100 ? 'Verifying download...' : `Downloading update... ${pct}%`, pct >= 100 ? -1 : pct);
-          });
+          }) : false;
           if (!splashAlive()) return; // closed during the download: the app is quitting
           if (lite) {
             splashStatus('Installing update...', -1);
@@ -750,11 +769,17 @@ app.whenReady().then(async () => {
             return; // the swap happens at the very end of quitting, then the client starts again
           }
 
-          const tempDir = join(app.getPath('temp'), 'krh-update');
-          if (!existsSync(tempDir)) mkdirSync(tempDir, { recursive: true });
-          const installerPath = join(tempDir, `KRH-${update.version}-Setup.exe`);
+          // The running AppImage keeps its old inode, so the download can replace the file in place
+          let installerPath = appImageSelf;
+          if (!installerPath) {
+            const tempDir = join(app.getPath('temp'), 'krh-update');
+            if (!existsSync(tempDir)) mkdirSync(tempDir, { recursive: true });
+            installerPath = join(tempDir, `KRH-${update.version}-Setup.exe`);
+          }
 
           try {
+            // Never replace the running AppImage with a file that cannot be checked
+            if (appImageSelf && (!update.downloadUrl || !update.sha256)) throw new Error('This release has no verified AppImage for this computer.');
             splashStatus('Downloading update... 0%', 0);
             await downloadUpdate(update.downloadUrl, installerPath, (pct) => {
               // At 100% the bytes are down but downloadUpdate is still hashing the file,
@@ -795,9 +820,12 @@ app.whenReady().then(async () => {
     } catch (err) {
       electronLog.error('[KRH] Update check failed:', err);
     }
+  } else if (macCanSelfUpdate()) {
+    // macOS replaces its own bundle through Squirrel.Mac (mac-updater.ts).
+    if ((await runMacSelfUpdate(appVersion)) === 'quit') return;
   } else {
-    // macOS (DMG) / Linux (AppImage) / Windows portable: can't self-install — just
-    // notify and link to the release page so the user can grab the right download.
+    // macOS without a signed, writable app / Linux outside a writable AppImage / Windows portable: can't
+    // self-install — just notify and link to the release page so the user can grab the right download.
     try {
       electronLog.log('[KRH] Checking for updates (notify-only)...');
       splashStatus('Checking for updates...', -1);
@@ -1016,6 +1044,8 @@ async function launchApp(): Promise<void> {
       sandbox: true,
       spellcheck: false,
       backgroundThrottling: false,
+      // Compile the game's scripts once and reuse the cached code on later starts (shorter load, less compile work)
+      v8CacheOptions: 'bypassHeatCheck',
     },
   });
 
@@ -1032,7 +1062,9 @@ async function launchApp(): Promise<void> {
     if (flush) flushPendingConfigWrites();
     app.releaseSingleInstanceLock();
     const portable = process.env.PORTABLE_EXECUTABLE_FILE;
-    const appImage = process.env.APPIMAGE;
+    // APPIMAGE is inherited by child processes, so only trust it when this process really runs from that mount
+    const { APPIMAGE, APPDIR } = process.env;
+    const appImage = process.platform === 'linux' && APPDIR && process.execPath.startsWith(APPDIR + '/') ? APPIMAGE : undefined;
     if (portable) app.relaunch({ execPath: portable, args: process.argv.slice(1) });
     else if (appImage) app.relaunch({ execPath: appImage, args: process.argv.slice(1).filter((a) => a !== appImage) });
     else app.relaunch();
@@ -1287,6 +1319,17 @@ async function launchApp(): Promise<void> {
   });
   // Background updates (Settings > Extras > Updates): quiet download, then a "Restart to update" badge in the hub
   wireHubBadge(hub);
+  // Time on the client (Dashboard > History): which account is signed in and when a disk write is safe come from the game page
+  startClientStats();
+  ipcMain.on('client-stats-account', (e, name: unknown) => {
+    if (e.sender !== win.webContents) return;
+    setClientStatsAccount(typeof name === 'string' ? name.slice(0, 64) : '');
+  });
+  ipcMain.on('client-stats-mouse-free', (e, free: unknown) => {
+    if (e.sender !== win.webContents) return;
+    setClientStatsMouseFree(free === true);
+  });
+  initNotify(() => getExtras().desktopNotifications === true, (m) => { if (gameActive && !win.isDestroyed()) win.webContents.send('krh-toast', m); });
   startBackgroundUpdates({
     appVersion,
     settings: () => ({ mode: getExtras().updateMode, installOnQuit: getExtras().updateInstallOnQuit }),
@@ -1527,7 +1570,19 @@ async function launchApp(): Promise<void> {
   }
 
   // ── No application menu (prevents Escape/Alt interception) ──
-  Menu.setApplicationMenu(null);
+  // macOS has no Alt-menu to intercept, but without an Edit menu Cmd+C / V / X / A / Z do nothing inside text inputs
+  // (pasting into Krunker's settings fields, the chat, the hub). So there it gets only an Edit menu and Quit.
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { label: app.name, submenu: [{ role: 'quit' }] },
+      { label: 'Edit', submenu: [
+        { role: 'undo' }, { role: 'redo' }, { type: 'separator' },
+        { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' },
+      ] },
+    ]));
+  } else {
+    Menu.setApplicationMenu(null);
+  }
 
   // ── Discord Rich Presence ──
   let discordRpc: DiscordRPC | null = null;
@@ -1589,6 +1644,11 @@ async function launchApp(): Promise<void> {
     if (handleEscapeInput(win.webContents, event, input)) return;
     if (input.type !== 'keyDown') return;
     if (keybindCapturing) return;
+    // Ctrl/Cmd+Shift+W is "close window" in Chromium: never let it end a match by accident
+    if (input.shift && (input.control || input.meta) && !input.alt && input.key.toLowerCase() === 'w') {
+      event.preventDefault();
+      return;
+    }
 
     const binds = getKeybinds();
 
@@ -2032,6 +2092,7 @@ async function launchApp(): Promise<void> {
       playLog: { enabled: bool(obj(v.playLog).enabled, d.playLog.enabled) },
       weeklySummary: bool(v.weeklySummary, d.weeklySummary),
       perfWarnings: bool(v.perfWarnings, d.perfWarnings),
+      desktopNotifications: bool(v.desktopNotifications, d.desktopNotifications),
       offerScriptHunt: bool(v.offerScriptHunt, d.offerScriptHunt),
       backupCopyDir: str(v.backupCopyDir, d.backupCopyDir, 500),
       backupSchedule: v.backupSchedule === 'off' || v.backupSchedule === 'daily' || v.backupSchedule === 'weekly' ? v.backupSchedule : d.backupSchedule,
@@ -2286,10 +2347,34 @@ async function launchApp(): Promise<void> {
       })
       .catch(() => { /* target gone */ });
   };
+  // Menu FPS cap: lowers the frame rate while Krunker's menu is showing (which includes the client sitting in the
+  // background). It only ever lowers the rate, so a lower game cap wins. Needs the frame-cap Electron build.
+  const menuCapWin = win as BrowserWindow & { setFrameCap?: (fps: number) => void };
+  const canSetMenuCapLive = capLiveAvailable && typeof menuCapWin.setFrameCap === 'function';
+  let gameCap = launchFrameCap;
+  let menuCap = clampFrameCap(perfConfig.menuFrameCap);
+  let pageLeaving = false;
+  const applyFrameCap = (): void => {
+    if (!canSetMenuCapLive || win.isDestroyed()) return;
+    const useMenuCap = uiState === 'menu' && menuCap > 0 && (gameCap <= 0 || menuCap < gameCap);
+    menuCapWin.setFrameCap?.(pageLeaving ? 0 : useMenuCap ? menuCap : gameCap);
+  };
+  // A cap left on while a page unloads can show white canvases until the next page paints
+  win.webContents.on('did-start-navigation', (details) => {
+    if (!details.isMainFrame || details.isSameDocument) return;
+    pageLeaving = true;
+    applyFrameCap();
+  });
+  win.webContents.on('did-stop-loading', () => {
+    if (!pageLeaving) return;
+    pageLeaving = false;
+    applyFrameCap();
+  });
   win.webContents.on('did-finish-load', () => { appliedThrottle = 1; applyCpuThrottle(undefined, true); });
   ipcMain.on('krh-ui-state', (e, state: string) => {
     if (e.sender !== win.webContents) return;
     uiState = state === 'game' ? 'game' : 'menu';
+    applyFrameCap();
     applyCpuThrottle();
   });
   ipcMain.handle('open-user-lists-folder', () => shell.openPath(userListsDir()));
@@ -2353,8 +2438,7 @@ async function launchApp(): Promise<void> {
     });
     if (response === 0) {
       applyLowEndPreset();
-      app.relaunch();
-      app.exit(0);
+      relaunchApp();
     }
   };
   const scheduleLowEndSuggestion = (): void => { setTimeout(() => { void maybeSuggestLowEnd(); }, 6000); };
@@ -2433,7 +2517,9 @@ async function launchApp(): Promise<void> {
       const capWin = win as BrowserWindow & { setFrameCap?: (fps: number) => void };
       const capped = clampFrameCap((value as any)?.frameCap);
       if (capLiveAvailable && typeof capWin.setFrameCap === 'function') {
-        capWin.setFrameCap(capped);
+        gameCap = capped;
+        menuCap = clampFrameCap((value as any)?.menuFrameCap);
+        applyFrameCap();
       } else if (capped !== launchFrameCap && (value as any)?.fpsUnlocked) {
         frameCapNeedsRestart = true;
       }
@@ -2735,11 +2821,11 @@ async function launchApp(): Promise<void> {
   });
   // A quiet notification a few minutes after start when something got clearly worse (once for the same findings)
   setTimeout(() => {
-    if (!getExtras().perfWarnings || safeMode || !Notification.isSupported()) return;
+    if (!getExtras().perfWarnings || safeMode) return;
     const found = takeNewFindings();
     if (!found.length) return;
     const body = found.slice(0, 2).map((f) => f.text).join('\n') + (found.length > 2 ? `\nand ${found.length - 2} more` : '') + '\nSee Settings > Extras > Performance Changes.';
-    new Notification({ title: 'KRH Client: performance changed', body, silent: true }).show();
+    notify('KRH Client: performance changed', body);
   }, 180_000);
   /** The Performance Doctor with the client's live settings (used by Dashboard > Diagnostics and the ready check). */
   function runPerf(): ReturnType<typeof runPerfDoctor> {
@@ -2920,8 +3006,8 @@ async function launchApp(): Promise<void> {
     if (weeklyState().sentWeek === current) return;
     const summary = weeklyFor();
     markWeekly(current, summary);
-    if (!summary || !Notification.isSupported()) return;
-    new Notification({ title: 'KRH Client: your week', body: summary.lines.slice(0, 3).join('\n') + '\nSee Settings > Extras > Weekly Summary.', silent: true }).show();
+    if (!summary) return;
+    notify('KRH Client: your week', summary.lines.slice(0, 3).join('\n') + '\nSee Settings > Extras > Weekly Summary.');
   }, 240_000);
   // Network doctor: DNS, a few well-known hosts and the region servers, then a plain verdict (see net-doctor.ts)
   ipcMain.handle('net-doctor-run', () => runNetDoctor({ tcpPing, osPing, fetchPingList, serverMap: SERVER_MAP }));
@@ -3363,9 +3449,9 @@ async function launchApp(): Promise<void> {
     const tracker = await userscriptManager.loadTracker(scripts);
     // Scripts that changed outside the client since the last game start: one quiet notification, details in Script Health
     const changes = safeMode ? [] : checkScripts(scripts);
-    if (changes.length && Notification.isSupported()) {
+    if (changes.length) {
       const body = changes.slice(0, 2).map(changeLine).join('\n') + (changes.length > 2 ? `\nand ${changes.length - 2} more` : '') + '\nSee Settings > Userscripts > Script Health.';
-      new Notification({ title: 'KRH Client: userscripts changed', body, silent: true }).show();
+      notify('KRH Client: userscripts changed', body);
     }
     return { scripts, tracker };
   });
@@ -3753,9 +3839,9 @@ async function launchApp(): Promise<void> {
     stopRecording();
     stopReplayBuffer();
     const ended = endSession();
-    if (ended && getExtras().sessionStats.summary && Notification.isSupported()) {
+    if (ended && getExtras().sessionStats.summary) {
       const cmp = compareText(ended, allSessions().filter((s) => s !== ended));
-      new Notification({ title: 'KRH session summary', body: summaryText(ended) + (cmp ? '\n' + cmp : ''), silent: true }).show();
+      notify('KRH session summary', summaryText(ended) + (cmp ? '\n' + cmp : ''), { toastFallback: false });
     }
     win.webContents.setAudioMuted(true);
     win.webContents.stop();
@@ -3767,15 +3853,26 @@ async function launchApp(): Promise<void> {
       event.preventDefault();
       gameActive = false;
       void win.loadURL('about:blank');
-      win.hide();
       unparkHub();
+      // Bring the dashboard up FIRST and hide the game window only once it is on screen, so closing the game
+      // never shows an empty screen between "everything closed" and "main menu opened".
       openDash();
+      let waited = 0;
+      const hideWhenReady = setInterval(() => {
+        waited += 25;
+        if (isDashboardVisible() || waited >= 600) {
+          clearInterval(hideWhenReady);
+          if (!win.isDestroyed() && !gameActive) win.hide();
+        }
+      }, 25);
     }
   });
 
   // ── Shutdown: disconnect Discord, then close log streams ──
   app.on('will-quit', () => {
     releaseEscapeShortcut();
+    flushClientStats();
+    stopClientStats();
     flushStats();
     flushPingHistory();
     flushFpsStats();

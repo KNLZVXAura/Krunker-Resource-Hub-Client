@@ -5,7 +5,8 @@
 // toast in the game. Optionally the installer also runs by itself, silently, when the client is closed.
 // Windows installer builds only; other builds keep the notice at launch.
 
-import { app, BrowserWindow, Notification } from 'electron';
+import { app, BrowserWindow } from 'electron';
+import { notify } from './notify';
 import { existsSync, mkdirSync } from 'fs';
 import { spawn } from 'child_process';
 import { join } from 'path';
@@ -129,15 +130,10 @@ async function cycle(): Promise<void> {
     electronLog.log(`[KRH-Update] v${update.version} downloaded and verified`);
     showBadge();
     deps.toastGame(`Update v${update.version} is ready. Open the KRH Hub and press "Restart to update".`);
-    if (Notification.isSupported()) {
-      const n = new Notification({
-        title: 'KRH Client update ready',
-        body: `Version ${update.version} was downloaded. Click to restart and install it.`,
-        silent: true,
-      });
-      n.on('click', () => installReadyUpdate());
-      n.show();
-    }
+    notify('KRH Client update ready', `Version ${update.version} was downloaded. Click to restart and install it.`, {
+      onClick: () => installReadyUpdate(),
+      toastFallback: false, // the toast above already told the player
+    });
   } catch (err) {
     electronLog.warn('[KRH-Update] Background update failed (will retry later):', (err as Error).message);
   } finally {

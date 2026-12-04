@@ -9,6 +9,8 @@ export interface KeystrokesConfig {
     auxKey2: string;
     showAuxKeys: boolean;
     mouseEnabled: boolean;
+    kbPos?: { x: number; y: number } | null;
+    msPos?: { x: number; y: number } | null;
 }
 
 const STYLE_ID = 'krh-keystrokes-css';
@@ -89,8 +91,15 @@ function buildCSS(cfg: KeystrokesConfig): string {
     const mouseH = precisionRound(size * 2.6);
     const arrowFont = precisionRound(size * 0.45);
 
+    const pct = (n: number): number => Math.min(100, Math.max(0, Number(n) || 0));
+    // A spot chosen in the Layout Editor replaces the built-in bottom/left position
+    const kbPlace = cfg.kbPos ? `#${KB_HOLD_ID}.${KB_HOLD_CLASS} { left: ${pct(cfg.kbPos.x)}%; top: ${pct(cfg.kbPos.y)}%; bottom: auto; }` : '';
+    const msPlace = cfg.msPos ? `#${MS_HOLD_ID}.${MS_HOLD_CLASS} { left: ${pct(cfg.msPos.x)}%; top: ${pct(cfg.msPos.y)}%; bottom: auto; }` : '';
+
     return `
         ${auxHide}
+        ${kbPlace}
+        ${msPlace}
         .${KB_HOLD_CLASS} {
             display: grid;
             grid-template: repeat(3, ${size}rem) / repeat(8, ${half}rem);

@@ -6,6 +6,7 @@
 import { app, clipboard, ipcMain, nativeImage, shell } from 'electron';
 import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'fs';
 import { basename, dirname, join as joinPath } from 'path';
+import { clientStatsSnapshot } from './client-stats';
 import { allSessions, getStats, kd, fmtDuration, summaryText, topMap } from './session-stats';
 import { renderMarkdown } from '../shared/markdown';
 import { pickBest } from '../shared/region-pick';
@@ -383,6 +384,7 @@ export function registerExtras(deps: ExtraDeps): void {
 
   // ── Warm-up insight and the weekly card ──
   h('dash:insight', () => warmupInsight(phasesView()));
+  h('dash:client-stats', () => clientStatsSnapshot());
   h('dash:weekly-card', (_e, which: unknown) => ({ card: buildCard(allSessions() as CardSession[], Date.now(), which === 'last' ? 'last' : 'this') }));
   const cardPng = (raw: unknown): Buffer | null => {
     if (typeof raw !== 'string' || !raw.startsWith('data:image/png;base64,') || raw.length > 4_000_000) return null;

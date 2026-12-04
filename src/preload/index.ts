@@ -5,6 +5,7 @@ import { hookSettings } from './settings-render';
 import { hookNativeImport } from './native-import';
 import { initUserscripts, initBuiltins } from './userscripts';
 import { initTranslator } from './translator';
+import { setFontMetricsFix } from './font-metrics';
 import { clampBrightness, installCompositorAnimFix, setDeathAnimBlock, setGameBrightness, setMenuTimer, setWatermark, showToast } from './utils';
 import { initChat } from './chat';
 import { initHPCounter, initRankProgress } from './competitive';
@@ -24,6 +25,8 @@ import { setGameLoop } from './game-loop';
 import { initAltManagerButton } from './alt-manager';
 import { startHidePopups, setClassicSocial, initModManagerButton, setCleanMenu, setSelectableChat, setQuickClassPicker, setClassicMenu } from './menu-tweaks';
 import { initUiStateReporter } from './ui-state';
+import { initAutoCollect } from './auto-collect';
+import { initClientStatsReport } from './client-stats-report';
 import { installRankedLeaderboardSearch, disableRankedLeaderboardSearch } from './ranked-leaderboard';
 import { initSocialMusic } from './social-music';
 import { initBanlog } from './banlog';
@@ -79,6 +82,9 @@ if (location.origin === 'https://krunker.io') window.addEventListener('wheel', (
     }
     let el = e.target as HTMLElement | null;
     while (el && el !== document.body && el !== document.documentElement) {
+        // KRH overlays (What's New, dialogs...) live in closed shadow roots: from here the event target is the
+        // host element, so the scroller inside cannot be seen. Let the browser scroll those natively.
+        if (typeof el.id === 'string' && el.id.startsWith('krh-')) return;
         const cs = getComputedStyle(el);
         const scrolls = (cs.overflowY === 'auto' || cs.overflowY === 'scroll' || cs.overflowX === 'auto' || cs.overflowX === 'scroll')
             && (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth);
@@ -256,12 +262,15 @@ ipcRenderer.on('main_did-finish-load', () => {
     if (uiConf?.rankedLeaderboardSearch === false) disableRankedLeaderboardSearch();
     if (isGamePage) installCompositorAnimFix();
     if (uiConf?.deathscreenAnimation) setDeathAnimBlock(true);
+    setFontMetricsFix(uiConf?.fixSquishedText ?? true);
     if (isGamePage) setGameBrightness(clampBrightness(uiConf?.gameBrightness));
     if (uiConf?.hideMenuPopups) startHidePopups();
     if (uiConf?.menuTimer ?? true) setMenuTimer(true);
     if (isGamePage && uiConf?.cleanMenu) setCleanMenu(true);
     if (isGamePage && gameConf?.selectableChat) setSelectableChat(true);
     if (isGamePage) initUiStateReporter();
+    if (isGamePage && !SAFE) initAutoCollect();
+    if (isGamePage) initClientStatsReport();
     if (isGamePage && uiConf?.classicSocial) setClassicSocial(true);
     if (isGamePage) initModManagerButton();
     if (isGamePage) loadMatchmakerLists();

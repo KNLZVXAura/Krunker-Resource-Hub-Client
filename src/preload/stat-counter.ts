@@ -430,6 +430,9 @@ export function updateStatCounter(patch: Partial<StatCounterConfig>): void {
 // ── Move mode ──
 // The HUD is hidden on the menu, so editing shows it in place of the menu and makes the counters draggable.
 
+const DOUBLE_PRESS_MS = 400;
+let lastPress = { key: '', at: 0 };
+
 const EDIT_MOUSE_EVENTS = ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'] as const;
 
 function setPos(key: string, pos: Pos | null): void {
@@ -490,7 +493,18 @@ function onEditMouse(e: MouseEvent): void {
   const key = box?.dataset.key;
   if (!box || !key) return;
   if (e.type === 'dblclick') setPos(key, null);
-  else if (e.type === 'mousedown' && e.button === 0) startDrag(e, box, key);
+  else if (e.type === 'mousedown' && e.button === 0) {
+    // The box is drawn again after the first click, so the browser's own dblclick often misses it: two quick presses on
+    // the same counter count as a double-click here
+    const now = Date.now();
+    if (lastPress.key === key && now - lastPress.at < DOUBLE_PRESS_MS) {
+      lastPress = { key: '', at: 0 };
+      setPos(key, null);
+      return;
+    }
+    lastPress = { key, at: now };
+    startDrag(e, box, key);
+  }
 }
 
 function onEditKey(e: KeyboardEvent): void {

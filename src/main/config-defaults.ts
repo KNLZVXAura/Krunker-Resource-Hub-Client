@@ -119,6 +119,8 @@ export interface ExtrasConfig {
   weeklySummary: boolean;
   /** Notify (once) when FPS on a map or ping to a region got clearly worse than last week. */
   perfWarnings: boolean;
+  /** Allow desktop (system) notifications. Off by default: the client never asks the OS for notification permission on its own. */
+  desktopNotifications: boolean;
   /** Offer to look for a broken userscript after the game connection dropped several times in a row soon after opening. */
   offerScriptHunt: boolean;
   /** Folder that also gets a copy of every automatic backup (for example a OneDrive folder). Only set through the folder dialog in the main process, never by a settings page. */
@@ -187,6 +189,14 @@ export interface ExtrasConfig {
   layoutEditorKey: string;
 }
 
+/** Time on the client: totals, time while the client had focus and you were not idle, and milliseconds per day (YYYY-MM-DD). */
+export interface ClientTimeRecord {
+  totalMs: number;
+  activeMs: number;
+  longestSessionMs: number;
+  days: Record<string, number>;
+}
+
 export interface AppConfig {
   window: {
     width: number;
@@ -200,6 +210,8 @@ export interface AppConfig {
     fpsUnlocked: boolean;
     higherMaxFps: boolean;
     frameCap: number;
+    /** Frame cap while Krunker's menu is showing or the client is in the background (0 = off). */
+    menuFrameCap: number;
     processPriority: string;
     /** CPU throttling multiplier while playing (1 = off, max 3). */
     cpuThrottle: number;
@@ -221,6 +233,8 @@ export interface AppConfig {
     showPing: boolean;
     suspectPing: boolean;
     hpEnemyCounter: boolean;
+    /** Where the Hardpoint enemy counter sits, in % of the screen (top-left corner). null = next to Krunker's own counters. Set with the Layout Editor. */
+    hpPos: { x: number; y: number } | null;
     hideBunnies: boolean;
     hideTurfBanners: boolean;
     screenshotSave: boolean;
@@ -247,6 +261,9 @@ export interface AppConfig {
     auxKey2: string;
     showAuxKeys: boolean;
     mouseEnabled: boolean;
+    /** Where the keyboard / mouse overlay sits, in % of the screen (top-left corner). null = the built-in spot. Set with the Layout Editor. */
+    kbPos: { x: number; y: number } | null;
+    msPos: { x: number; y: number } | null;
   };
   // Named before it counted more than nukes; renaming would orphan saved settings
   nukeCounter: {
@@ -320,6 +337,14 @@ export interface AppConfig {
     openServerBrowser: boolean;
     sortByPlayers: boolean;
     hideSearchOverlay: boolean;
+    /** When no lobby matches, search again every few seconds until one shows up or the search is cancelled. */
+    autoRetry: boolean;
+    /** Never rejoin one of the last N lobbies you joined through the matchmaker (0 = only prefer other lobbies). */
+    skipRecent: number;
+    /** After a match, click "Collect Rewards" (craftables) on the end screen by itself. */
+    collectRewards: boolean;
+    /** After a match, claim the double XP bonus on the end screen by itself. */
+    collectDoubleXp: boolean;
     rankedMatchSound: string;
     /** 0-100, volume of the ranked match found sound. */
     rankedMatchVolume: number;
@@ -347,6 +372,8 @@ export interface AppConfig {
     path: string;
   };
   ui: {
+    /** Linux/macOS: give Krunker's font the line spacing it gets on Windows, so text is not squished. */
+    fixSquishedText: boolean;
     showExitButton: boolean;
     deathscreenAnimation: boolean;
     /** Dims or brightens the 3D game view only (20-150 %, 100 = off). */
@@ -420,6 +447,12 @@ export interface AppConfig {
     maximized: boolean;
   };
   savedTabs: string[];
+  clientStats: {
+    since: number;
+    client: ClientTimeRecord;
+    guest: ClientTimeRecord;
+    accounts: Record<string, ClientTimeRecord>;
+  };
 }
 
 export const DEFAULT_KEYBINDS: AppConfig['keybinds'] = {
@@ -454,6 +487,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     fpsUnlocked: true,
     higherMaxFps: false,
     frameCap: 0,
+    menuFrameCap: 0,
     processPriority: 'Normal',
     cpuThrottle: 1,
     cpuThrottleMenu: 1,
@@ -472,6 +506,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     showPing: true,
     suspectPing: true,
     hpEnemyCounter: true,
+    hpPos: null,
     hideBunnies: false,
     hideTurfBanners: false,
     screenshotSave: false,
@@ -493,6 +528,8 @@ export const DEFAULT_CONFIG: AppConfig = {
     auxKey2: 'n',
     showAuxKeys: true,
     mouseEnabled: false,
+    kbPos: null,
+    msPos: null,
   },
   nukeCounter: {
     enabled: false,
@@ -570,6 +607,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     playLog: { enabled: true },
     weeklySummary: true,
     perfWarnings: true,
+    desktopNotifications: false,
     offerScriptHunt: true,
     backupCopyDir: '',
     backupSchedule: 'weekly',
@@ -609,6 +647,10 @@ export const DEFAULT_CONFIG: AppConfig = {
     openServerBrowser: true,
     sortByPlayers: false,
     hideSearchOverlay: false,
+    autoRetry: false,
+    skipRecent: 0,
+    collectRewards: false,
+    collectDoubleXp: false,
     rankedMatchSound: '',
     rankedMatchVolume: 100,
   },
@@ -618,6 +660,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     path: '',
   },
   ui: {
+    fixSquishedText: true,
     showExitButton: true,
     deathscreenAnimation: true,
     gameBrightness: 100,
@@ -685,4 +728,10 @@ export const DEFAULT_CONFIG: AppConfig = {
     maximized: true,
   },
   savedTabs: [],
+  clientStats: {
+    since: 0,
+    client: { totalMs: 0, activeMs: 0, longestSessionMs: 0, days: {} },
+    guest: { totalMs: 0, activeMs: 0, longestSessionMs: 0, days: {} },
+    accounts: {},
+  },
 };

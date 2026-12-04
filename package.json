@@ -1,6 +1,6 @@
 {
   "name": "krh-client",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "description": "KRH Client - Krunker Resource Hub client",
   "main": "dist/main/index.js",
   "homepage": "https://github.com/KNLZVXAura/Krunker-Resource-Hub-Client",

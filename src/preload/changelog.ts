@@ -83,7 +83,7 @@ function showChangelogPopup(version: string, body: string): void {
         }
         .close-btn:hover { color: #fff; background: rgba(255,255,255,0.08); }
         .body {
-            overflow-y: auto; flex: 1; line-height: 1.55;
+            overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1; line-height: 1.55;
             padding: 14px 20px 18px;
             font-size: 0.875rem;
             color: rgba(255,255,255,0.78);

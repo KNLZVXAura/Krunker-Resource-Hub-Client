@@ -68,18 +68,43 @@ function processTeamScores(): void {
     }
 }
 
+let hpPos: { x: number; y: number } | null = null;
+
+/** A spot chosen in the Layout Editor takes the counter out of Krunker's counter row; null puts it back. */
+export function setHPCounterPos(pos: { x: number; y: number } | null | undefined): void {
+    hpPos = pos && Number.isFinite(pos.x) && Number.isFinite(pos.y) ? pos : null;
+    placeHPCounter();
+}
+
+function placeHPCounter(): void {
+    if (!hpCounterEl) return;
+    const s = hpCounterEl.style;
+    if (hpPos) {
+        s.position = 'fixed';
+        s.left = Math.min(100, Math.max(0, hpPos.x)) + '%';
+        s.top = Math.min(100, Math.max(0, hpPos.y)) + '%';
+        s.right = 'auto';
+        s.margin = '0';
+        s.zIndex = '10';
+    } else {
+        s.position = s.left = s.top = s.right = s.margin = s.zIndex = '';
+    }
+}
+
 function setupHPDisplay(): void {
     const counters = document.querySelector('.topRightCounters');
     if (!counters || hpCounterEl) return;
 
     hpCounterEl = document.createElement('div');
     hpCounterEl.className = 'statIcon krh-hp-counter';
+    hpCounterEl.id = 'krh-hp-counter';
     hpCounterEl.innerHTML =
         '<div class="greyInner" style="display:flex;align-items:center;border:2px solid #ffc107;box-shadow:0 0 6px rgba(255,193,7,0.5);">' +
         '<span style="color:#ffffff;font-size:15px;margin-right:6px;font-weight:600;text-shadow:1px 1px 2px rgba(0,0,0,0.9);">on</span>' +
         '<span class="pointVal" style="color:#ffc107;font-size:22px;font-weight:bold;text-shadow:1px 1px 3px rgba(0,0,0,0.9);">0</span></div>';
     hpPointCounter = hpCounterEl.querySelector('.pointVal');
     counters.appendChild(hpCounterEl);
+    placeHPCounter();
 
     const teamScores = document.getElementById('teamScores');
     if (teamScores) {
@@ -116,7 +141,10 @@ function stopHPCounter(): void {
     hpInitialized = false;
 }
 
-export function initHPCounter(): void { startHPCounter(); }
+export function initHPCounter(): void {
+    startHPCounter();
+    ipcRenderer.invoke('get-config', 'game').then((g: { hpPos?: { x: number; y: number } | null } | undefined) => setHPCounterPos(g?.hpPos)).catch(() => { /* default spot */ });
+}
 export function destroyHPCounter(): void { stopHPCounter(); }
 
 // ── Rank Progress Tracker ──

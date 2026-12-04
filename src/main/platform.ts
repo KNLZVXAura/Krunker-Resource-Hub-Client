@@ -112,6 +112,13 @@ export function applyPlatformFlags(info: PlatformInfo, advanced: AppConfig['adva
   const enableFeatures = (...names: string[]): void => { for (const n of names) enabledFeatures.add(n); };
   const disableFeatures = (...names: string[]): void => { for (const n of names) disabledFeatures.add(n); };
 
+  // ── Never touch the local network ──
+  // The client has no use for LAN devices. Without a host-candidate policy WebRTC (and Chromium's Cast/media
+  // discovery) can enumerate local interfaces and use mDNS multicast, which makes macOS ask "Allow to find
+  // devices on local networks?". These switches keep every page and the browser process off the LAN.
+  app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'default_public_interface_only');
+  disableFeatures('MediaRouter', 'DialMediaRouteProvider', 'CastMediaRouteProvider');
+
   // ── FPS uncap ──
   // disable-frame-rate-limit causes compositor CPU spin on Chromium 84+, starving
   // input events. On Electron 43 (Chromium 150), this is fixed by a patch to
@@ -256,6 +263,8 @@ export function applyPlatformFlags(info: PlatformInfo, advanced: AppConfig['adva
     if (forceSwitchesOk) app.commandLine.appendSwitch('disable-software-rasterizer');
     app.commandLine.appendSwitch('force-high-performance-gpu');
     app.commandLine.appendSwitch('raise-timer-frequency');
+    // Do not defer Chromium's low-priority housekeeping tasks into the middle of a frame (steadier frame times)
+    app.commandLine.appendSwitch('disable-best-effort-tasks');
     if (!proxy) app.commandLine.appendSwitch('no-proxy-server');
   }
 

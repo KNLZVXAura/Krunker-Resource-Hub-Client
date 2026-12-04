@@ -15,13 +15,13 @@ KRH Client is the official client of the [Krunker Resource Hub](https://krunker-
 
 | File | For |
 | --- | --- |
-| `KRH.Client-4.1.0-Setup.exe` | Windows 64-bit, installer |
-| `KRH.Client-4.1.0-Setup.msi` | Windows 64-bit, MSI installer (per-user or all users) |
-| `KRH.Client-4.1.0-Portable.exe` | Windows 64-bit, no installation |
-| `KRH.Client-4.1.0-linux-x64.deb` | Debian, Ubuntu, Mint |
-| `KRH.Client-4.1.0-linux-x64.AppImage` | Linux, run `chmod +x` first |
-| `KRH.Client-4.1.0-Uninstaller.exe` | Windows, removes KRH Client however it was installed and asks whether your data goes too |
-| `KRH.Client-4.1.0-linux-uninstall.sh` | Linux, removes the `.deb` or the AppImage and asks whether your data goes too |
+| `KRH.Client-4.2.0-Setup.exe` | Windows 64-bit, installer |
+| `KRH.Client-4.2.0-Setup.msi` | Windows 64-bit, MSI installer (per-user or all users) |
+| `KRH.Client-4.2.0-Portable.exe` | Windows 64-bit, no installation |
+| `KRH.Client-4.2.0-linux-x64.deb` | Debian, Ubuntu, Mint |
+| `KRH.Client-4.2.0-linux-x64.AppImage` | Linux, run `chmod +x` first |
+| `KRH.Client-4.2.0-Uninstaller.exe` | Windows, removes KRH Client however it was installed and asks whether your data goes too |
+| `KRH.Client-4.2.0-linux-uninstall.sh` | Linux, removes the `.deb` or the AppImage and asks whether your data goes too |
 
 The builds are not code-signed, so Windows SmartScreen may show an "Unknown publisher" warning on first launch. Check the SHA-256 checksums on the release page before running a download.
 
@@ -164,6 +164,7 @@ Every release has an uninstaller next to the installers. It removes the program 
 - **Weekly leaderboard** (4.1.0): optional, off by default: share one summary per week with the KRH website leaderboard
 - **Krunker-update warning, Battery profile, The minute before a disconnect, Did that change help?** (4.1.0): a banner when a Krunker update breaks scripts, power saving on battery, FPS and ping before every disconnect with a guess at who is guilty, and a careful before/after K/D check after you change crosshair or presets
 - **Setup bundles and Share ping** (4.1.0): one-click setups from the KRH website (crosshair, settings profile, legal scripts) and an optional "best region for your time zone" panel fed by shared ping averages
+- **Menu FPS Cap, Desktop Notifications, matchmaker Auto-Retry / Skip Last Lobbies / Auto-Collect, Client Stats, Graphite theme, Linux self-update** (4.2.0): time on the client per account, a frame cap for Krunker's menu and the background, system notifications that stay off until you switch them on (Settings > Extras), a matchmaker that can search again by itself, skip your last lobbies and collect end-of-match rewards, and a flat default Dashboard look
 - **Logs page** (4.0.0): the client log in the dashboard with filters and search
 - **Network Doctor** (4.0.0): one test that says whether the problem is your connection, your DNS, the route to a region or just distance
 - **FPS by map and class** (4.0.0): average FPS and 1% low per map and class, measured with a light counter during matches

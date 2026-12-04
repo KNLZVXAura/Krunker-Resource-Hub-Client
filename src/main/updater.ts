@@ -1,5 +1,5 @@
 import { get as httpsGet } from 'https';
-import { createReadStream, createWriteStream, renameSync, unlinkSync, existsSync, statSync } from 'fs';
+import { chmodSync, createReadStream, createWriteStream, renameSync, unlinkSync, existsSync, statSync } from 'fs';
 import { pipeline } from 'stream';
 import { createHash } from 'crypto';
 import { spawn } from 'child_process';
@@ -55,9 +55,13 @@ const UPDATE_CONFIG = {
 
 export const RELEASES_URL = UPDATE_CONFIG.releasesUrl;
 
-// Only Windows self-installs (the NSIS Setup.exe); other platforms use the notice path.
+// Windows self-installs through the NSIS Setup.exe, macOS through Squirrel.Mac (mac-updater.ts), a Linux AppImage replaces itself with the new AppImage (the
+// release has one per CPU: x86_64 and arm64); other platforms use the notice path.
 function updateAssetPattern(): RegExp {
   if (process.platform === 'win32') return /Setup\.exe$/i;
+  if (process.platform === 'linux') return process.arch === 'arm64' ? /(arm64|aarch64).*\.AppImage$/i : /(x86_64|x64|amd64).*\.AppImage$/i;
+  // macOS: the signed app in a zip (what Squirrel.Mac installs); dist-mac.sh builds it next to the DMG
+  if (process.platform === 'darwin') return /mac-arm64-Portable\.zip$/i;
   return /$^/; // matches nothing
 }
 
@@ -375,7 +379,11 @@ export function downloadUpdate(url: string, destPath: string, onProgress: Progre
                   }
                   electronLog.log('[KRH-Update] Checksum verified');
                 }
-                if (existsSync(destPath)) unlinkSync(destPath);
+                // Windows cannot rename over an existing file; elsewhere the rename replaces it in one step, so a
+                // crash can never leave a missing AppImage
+                if (process.platform === 'win32' && existsSync(destPath)) unlinkSync(destPath);
+                // The AppImage has to be executable (it is also what replaces the running one in place)
+                if (process.platform === 'linux') chmodSync(tmpPath, 0o755);
                 renameSync(tmpPath, destPath);
                 resolve();
               } catch (e) {
@@ -444,6 +452,24 @@ export async function listPastReleases(currentVersion: string, max = 5): Promise
 export function installUpdate(installerPath: string): void {
   runPreUpdate();
   electronLog.log('[KRH-Update] Launching installer:', installerPath);
+  if (process.platform === 'linux') {
+    // Not app.relaunch(): its helper sets NO_NEW_PRIVS, so a new AppImage's setuid fusermount could not mount.
+    // The new AppImage starts once this process has exited, as app.relaunch() would, so two copies never share the profile.
+    const env = { ...process.env };
+    if (/\/appimage_extracted_[^/]+$/.test(env.APPDIR || '')) env.APPIMAGE_EXTRACT_AND_RUN = '1'; // keep --appimage-extract-and-run (no FUSE)
+    // spawn() hands the shell this process's fds, the old AppImage's FUSE keepalive pipe among them, which would keep
+    // the old mount alive until the new client exits. bash closes them first; dash cannot close multi-digit fds.
+    const bash = existsSync('/bin/bash');
+    const closeFds = bash ? 'for fd in /proc/$$/fd/*; do fd=${fd##*/}; [ "$fd" -gt 2 ] && eval "exec $fd>&-"; done; ' : '';
+    const waitThenRun = closeFds + 'while kill -0 "$1"; do sleep 0.2; done; exec "$2"';
+    spawn(bash ? '/bin/bash' : '/bin/sh', ['-c', waitThenRun, 'krh-relaunch', String(process.pid), installerPath], {
+      detached: true,
+      stdio: 'ignore',
+      env,
+    }).unref();
+    app.quit();
+    return;
+  }
   const child = spawn(installerPath, [], {
     detached: true,
     stdio: 'ignore',
